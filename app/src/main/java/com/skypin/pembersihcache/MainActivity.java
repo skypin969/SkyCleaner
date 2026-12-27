@@ -128,6 +128,8 @@ public class MainActivity extends Activity {
             }
             kotak.setText(teks);
             kotak.setChecked(it.dipilih);
+            // Item info hanya ditampilkan, tidak bisa dicentang.
+            kotak.setEnabled(it.jenis != Cleaner.JENIS_INFO);
             kotak.setOnCheckedChangeListener((tombolKotak, dicentang) -> {
                 it.dipilih = dicentang;
                 perbaruiRingkasan();
@@ -143,7 +145,7 @@ public class MainActivity extends Activity {
     private void pilihSemuaAman() {
         for (int i = 0; i < daftar.size(); i++) {
             Cleaner.Item it = daftar.get(i);
-            boolean pilih = it.jenis != Cleaner.JENIS_SISA;
+            boolean pilih = it.jenis != Cleaner.JENIS_SISA && it.jenis != Cleaner.JENIS_INFO;
             it.dipilih = pilih;
             kotakCentang.get(i).setChecked(pilih);
         }
