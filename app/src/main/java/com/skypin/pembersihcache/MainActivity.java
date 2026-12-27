@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         tombolPindai.setEnabled(false);
         tombolPilihSemua.setEnabled(false);
         tombolHapus.setEnabled(false);
-        status.setText("Memindai root dan penyimpanan internal, mohon tunggu. Bisa butuh beberapa menit. Saat pertama kali, HP akan meminta izin root.");
+        status.setText("Memindai root dan penyimpanan internal, mohon tunggu. Bisa butuh beberapa detik. Saat pertama kali, HP akan meminta izin root.");
 
         new Thread(() -> {
             try {

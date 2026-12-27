@@ -4,7 +4,7 @@ Aplikasi Android untuk membersihkan cache, file sementara, log crash, dan sisa a
 
 ## Yang dipindai
 
-Pemindaian hanya membaca. Yang dipindai adalah seluruh root (`/`) dan penyimpanan internal (`/storage/emulated/0`). Hanya item yang aman dihapus yang ditampilkan. Tidak ada yang dihapus sebelum Anda memilih dan menekan **Hapus yang dipilih**.
+Pemindaian hanya membaca. Yang dipindai adalah seluruh root (`/`) dan penyimpanan internal (`/storage/emulated/0`). Hanya item yang aman dihapus dan berisi data yang ditampilkan. Folder kosong tidak ditampilkan. Tidak ada yang dihapus sebelum Anda memilih dan menekan **Hapus yang dipilih**.
 
 - **Cache aplikasi** (otomatis tercentang): folder cache dan code_cache di `/data/data`, `/data/user_de`, dan `Android/data`, termasuk cache WebView dan folder cache yang lebih dalam.
 - **Thumbnail** (otomatis tercentang): folder `.thumbnails` di penyimpanan. HP akan membuatnya lagi nanti.
@@ -27,7 +27,7 @@ Aturan ini ada di `Cleaner.java`. Setiap path dicek ulang sebelum dihapus.
 
 ## Cara memakai
 
-- **Pindai**: mencari semua yang bisa dibersihkan di root dan penyimpanan internal. Bisa butuh beberapa menit.
+- **Pindai**: mencari semua yang bisa dibersihkan di root dan penyimpanan internal.
 - **Pilih semua aman**: mencentang semua item yang bisa dihapus, kecuali sisa aplikasi.
 - **Hapus yang dipilih**: menghapus item yang tercentang setelah Anda konfirmasi.
 
