@@ -15,23 +15,23 @@ import java.util.regex.Pattern;
 /**
  * Pemindaian dan penghapusan.
  *
- * Pemindaian boleh luas karena hanya membaca, dan hasilnya bisa mencakup seluruh /data dan /cache.
+ * Pemindaian membaca seluruh root (/) dan penyimpanan internal, lalu hanya menampilkan item yang
+ * boleh dihapus. Temuan yang tidak masuk kategori di bawah tidak ditampilkan sama sekali.
  * Penghapusan hanya menyentuh path yang lolos pengecekan di bawah ini. Yang tidak pernah disentuh:
- * - folder sistem (/system, /vendor, /data/system, /data/adb, dan sejenisnya)
+ * - folder sistem (/system, /vendor, /data/system kecuali dropbox, /data/adb, dan sejenisnya)
  * - data aplikasi yang masih terpasang, kecuali folder cache-nya
  * - isi folder Android/ di penyimpanan, kecuali cache dan sisa aplikasi
  * - file di folder pengguna (Download, DCIM, dan sebagainya), kecuali .tmp, .temp, dan .trashed-*
+ * - file .log, .tmp, dan .temp di /data, karena bisa bagian dari database atau data sistem
  * - aplikasi sistem inti (android, systemui, settings, phone, shell, providers)
- * Item JENIS_INFO hanya ditampilkan dan tidak punya perintah hapus.
  */
 public class Cleaner {
 
     public static final int JENIS_CACHE = 0;        // cache aplikasi, dicentang otomatis
     public static final int JENIS_THUMBNAIL = 1;    // folder .thumbnails, dicentang otomatis
     public static final int JENIS_FILE_SAMPAH = 2;  // .tmp/.temp/.trashed per folder penyimpanan, tidak dicentang
-    public static final int JENIS_LOG_SISTEM = 3;   // crash log di /data/tombstones dan /data/anr, tidak dicentang
+    public static final int JENIS_LOG_SISTEM = 3;   // crash log di /data/tombstones, /data/anr, /data/system/dropbox, tidak dicentang
     public static final int JENIS_SISA = 4;         // sisa aplikasi yang sudah di-uninstall, tidak dicentang
-    public static final int JENIS_INFO = 5;         // hanya info (.tmp/.temp/.log di /data), tidak bisa dihapus
 
     public static class Item {
         public final int jenis;
@@ -56,7 +56,6 @@ public class Cleaner {
                 case JENIS_THUMBNAIL: return "Thumbnail";
                 case JENIS_FILE_SAMPAH: return "File sampah";
                 case JENIS_LOG_SISTEM: return "Log crash sistem";
-                case JENIS_INFO: return "Hanya info, tidak bisa dihapus dari sini (sistem atau data aplikasi)";
                 default: return "Sisa aplikasi (periksa dulu, bisa berisi data game)";
             }
         }
@@ -82,10 +81,8 @@ public class Cleaner {
             "\\( -name cache -o -name Cache -o -name code_cache -o -name 'Code Cache' \\)";
     private static final String CARI_SAMPAH_PENYIMPANAN =
             "\\( -name '*.tmp' -o -name '*.temp' -o -name '.trashed-*' \\)";
-    private static final String CARI_SAMPAH_DATA =
-            "\\( -name '*.tmp' -o -name '*.temp' -o -name '*.log' \\)";
 
-    /** Memindai seluruh lokasi yang dicek. Dipanggil di luar thread utama. */
+    /** Memindai seluruh root dan penyimpanan internal. Dipanggil di luar thread utama. */
     public static List<Item> pindai() throws Exception {
         return urai(jalankanRoot(skripPindai()));
     }
@@ -94,14 +91,24 @@ public class Cleaner {
     public static String skripPindai() {
         return
                 "pm list packages 2>/dev/null;" +
+                // Root: cache di seluruh sistem. Yang di luar pola cache aplikasi tidak akan ditampilkan.
+                // /storage dilewati di sini karena dipindai terpisah, /data/media dan /data/adb tidak pernah diproses.
+                "find / \\( -path /proc -o -path /sys -o -path /dev -o -path /mnt -o -path /storage " +
+                "-o -path /system -o -path /vendor -o -path /product -o -path /odm -o -path /apex " +
+                "-o -path /data/media -o -path /data/adb \\) -prune -o -type d " + CARI_CACHE +
+                " -exec du -sk {} \\; 2>/dev/null;" +
                 "for d in /data/data/*; do for c in cache code_cache; do [ -d \"$d/$c\" ] && du -sk \"$d/$c\"; done; done 2>/dev/null;" +
                 "for d in /data/user_de/0/*; do for c in cache code_cache; do [ -d \"$d/$c\" ] && du -sk \"$d/$c\"; done; done 2>/dev/null;" +
-                "for d in /storage/emulated/0/Android/data/*; do [ -d \"$d/cache\" ] && du -sk \"$d/cache\"; done 2>/dev/null;" +
-                "find /data/data /data/user_de/0 /storage/emulated/0/Android/data -mindepth 3 -maxdepth 4 -type d " + CARI_CACHE + " -exec du -sk {} \\; 2>/dev/null;" +
+                // Penyimpanan internal: thumbnail dan file sementara di seluruh folder, kecuali Android.
                 "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type d -name .thumbnails -exec du -sk {} \\; 2>/dev/null;" +
-                "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type f " + CARI_SAMPAH_PENYIMPANAN + " -exec du -sk {} + 2>/dev/null;" +
-                "find /data /cache \\( -path /data/media -o -path /data/adb \\) -prune -o -type f " + CARI_SAMPAH_DATA + " -exec du -sk {} + 2>/dev/null;" +
-                "du -sk /data/tombstones /data/anr 2>/dev/null;" +
+                "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type f " + CARI_SAMPAH_PENYIMPANAN +
+                " -exec du -sk {} + 2>/dev/null;" +
+                // Cache di dalam Android/data, termasuk yang lebih dalam.
+                "for d in /storage/emulated/0/Android/data/*; do [ -d \"$d/cache\" ] && du -sk \"$d/cache\"; done 2>/dev/null;" +
+                "find /storage/emulated/0/Android/data -type d " + CARI_CACHE + " -exec du -sk {} \\; 2>/dev/null;" +
+                // Log crash sistem.
+                "du -sk /data/tombstones /data/anr /data/system/dropbox 2>/dev/null;" +
+                // Sisa aplikasi di Android/data dan obb.
                 "du -sk /storage/emulated/0/Android/data/* /storage/emulated/0/Android/obb/* 2>/dev/null";
     }
 
@@ -120,9 +127,8 @@ public class Cleaner {
 
         List<Item> hasil = new ArrayList<>();
         Set<String> sudahDiproses = new HashSet<>();
-        // File dikelompokkan per folder: folder -> [jumlah file, total KB]
+        // File sampah penyimpanan dikelompokkan per folder: folder -> [jumlah file, total KB]
         Map<String, long[]> grupSampah = new LinkedHashMap<>();
-        Map<String, long[]> grupInfo = new LinkedHashMap<>();
 
         for (String b : baris) {
             int tab = b.indexOf('\t');
@@ -151,8 +157,6 @@ public class Cleaner {
                 hasil.add(new Item(JENIS_LOG_SISTEM, path, "", kb, 0, false));
             } else if (apakahSampahPenyimpanan(path)) {
                 tambahKeGrup(grupSampah, path, kb);
-            } else if (apakahSampahData(path)) {
-                tambahKeGrup(grupInfo, path, kb);
             } else if (daftarPaketAda) {
                 String paketSisa = ambil(POLA_SISA, path, 1);
                 if (paketSisa != null && !dilindungi(paketSisa) && !terpasang.contains(paketSisa)) {
@@ -168,9 +172,7 @@ public class Cleaner {
             bersih.add(it);
         }
 
-        tambahGrup(bersih, grupSampah, JENIS_FILE_SAMPAH, null);
-        // File di dalam folder cache sudah ikut terhitung di item cache, jadi tidak ditampilkan lagi.
-        tambahGrup(bersih, grupInfo, JENIS_INFO, bersih);
+        tambahGrup(bersih, grupSampah, JENIS_FILE_SAMPAH);
         return bersih;
     }
 
@@ -224,7 +226,6 @@ public class Cleaner {
                          .append(p).append("'; ");
                 }
             }
-            // JENIS_INFO sengaja tidak punya perintah hapus.
         }
         return skrip.toString();
     }
@@ -252,7 +253,9 @@ public class Cleaner {
     }
 
     private static boolean apakahLogSistem(String path) {
-        return path.equals("/data/tombstones") || path.equals("/data/anr");
+        return path.equals("/data/tombstones")
+                || path.equals("/data/anr")
+                || path.equals("/data/system/dropbox");
     }
 
     private static boolean apakahFolderPenyimpanan(String path) {
@@ -263,12 +266,6 @@ public class Cleaner {
         if (!apakahFolderPenyimpanan(path)) return false;
         String nama = namaFile(path);
         return nama.endsWith(".tmp") || nama.endsWith(".temp") || nama.startsWith(".trashed-");
-    }
-
-    private static boolean apakahSampahData(String path) {
-        if (!path.startsWith("/data/") && !path.startsWith("/cache/")) return false;
-        String nama = namaFile(path);
-        return nama.endsWith(".tmp") || nama.endsWith(".temp") || nama.endsWith(".log");
     }
 
     private static String namaFile(String path) {
@@ -286,24 +283,12 @@ public class Cleaner {
         g[1] += kb;
     }
 
-    /** Menambahkan satu item per folder. Folder yang berada di dalam item cache dilewati. */
-    private static void tambahGrup(List<Item> tujuan, Map<String, long[]> grup, int jenis, List<Item> daftarCache) {
+    /** Menambahkan satu item per folder. */
+    private static void tambahGrup(List<Item> tujuan, Map<String, long[]> grup, int jenis) {
         for (Map.Entry<String, long[]> e : grup.entrySet()) {
-            String folder = e.getKey();
-            if (daftarCache != null && dalamCache(folder, daftarCache)) continue;
             long[] g = e.getValue();
-            tujuan.add(new Item(jenis, folder, "", g[1], (int) g[0], false));
+            tujuan.add(new Item(jenis, e.getKey(), "", g[1], (int) g[0], false));
         }
-    }
-
-    /** True jika path sama dengan, atau berada di dalam, salah satu item cache. */
-    private static boolean dalamCache(String path, List<Item> daftar) {
-        for (Item o : daftar) {
-            if (o.jenis == JENIS_CACHE && (path.equals(o.path) || path.startsWith(o.path + "/"))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** True jika ada item cache lain yang merupakan induk dari path ini. */

@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         tombolPindai.setEnabled(false);
         tombolPilihSemua.setEnabled(false);
         tombolHapus.setEnabled(false);
-        status.setText("Memindai... mohon tunggu. Pemindaian seluruh penyimpanan bisa butuh waktu. Saat pertama kali, HP akan meminta izin root.");
+        status.setText("Memindai root dan penyimpanan internal, mohon tunggu. Bisa butuh beberapa menit. Saat pertama kali, HP akan meminta izin root.");
 
         new Thread(() -> {
             try {
@@ -128,8 +128,6 @@ public class MainActivity extends Activity {
             }
             kotak.setText(teks);
             kotak.setChecked(it.dipilih);
-            // Item info hanya ditampilkan, tidak bisa dicentang.
-            kotak.setEnabled(it.jenis != Cleaner.JENIS_INFO);
             kotak.setOnCheckedChangeListener((tombolKotak, dicentang) -> {
                 it.dipilih = dicentang;
                 perbaruiRingkasan();
@@ -145,7 +143,7 @@ public class MainActivity extends Activity {
     private void pilihSemuaAman() {
         for (int i = 0; i < daftar.size(); i++) {
             Cleaner.Item it = daftar.get(i);
-            boolean pilih = it.jenis != Cleaner.JENIS_SISA && it.jenis != Cleaner.JENIS_INFO;
+            boolean pilih = it.jenis != Cleaner.JENIS_SISA;
             it.dipilih = pilih;
             kotakCentang.get(i).setChecked(pilih);
         }

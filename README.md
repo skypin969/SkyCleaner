@@ -1,23 +1,24 @@
 # SkyCleaner
 
-Aplikasi Android untuk membersihkan cache, file sampah, log crash, dan sisa aplikasi. Membutuhkan akses root.
+Aplikasi Android untuk membersihkan cache, file sementara, log crash, dan sisa aplikasi. Membutuhkan akses root.
 
 ## Yang dipindai
 
-Pemindaian hanya membaca. Tidak ada yang dihapus sebelum Anda memilih dan menekan **Hapus yang dipilih**.
+Pemindaian hanya membaca. Yang dipindai adalah seluruh root (`/`) dan penyimpanan internal (`/storage/emulated/0`). Hanya item yang aman dihapus yang ditampilkan. Tidak ada yang dihapus sebelum Anda memilih dan menekan **Hapus yang dipilih**.
 
-- **Cache aplikasi** (otomatis tercentang): folder cache dan code_cache di `/data/data`, `/data/user_de`, dan `Android/data`, termasuk cache WebView.
+- **Cache aplikasi** (otomatis tercentang): folder cache dan code_cache di `/data/data`, `/data/user_de`, dan `Android/data`, termasuk cache WebView dan folder cache yang lebih dalam.
 - **Thumbnail** (otomatis tercentang): folder `.thumbnails` di penyimpanan. HP akan membuatnya lagi nanti.
-- **File sampah** (tidak tercentang): file `.tmp`, `.temp`, dan `.trashed-*` di penyimpanan, kecuali folder `Android`. Dikelompokkan per folder. File `.log` sengaja tidak dipindai di penyimpanan, karena sering dipakai alat ROM dan flash.
-- **Log crash sistem** (tidak tercentang): isi `/data/tombstones` dan `/data/anr`.
+- **File sampah** (tidak tercentang): file `.tmp`, `.temp`, dan `.trashed-*` di penyimpanan, kecuali folder `Android`. Dikelompokkan per folder.
+- **Log crash sistem** (tidak tercentang): isi `/data/tombstones`, `/data/anr`, dan `/data/system/dropbox`.
 - **Sisa aplikasi** (tidak tercentang): folder di `Android/data` dan `Android/obb` milik aplikasi yang sudah tidak terpasang. Bisa berisi data game atau save.
-- **Hanya info** (tidak bisa dicentang): file `.tmp`, `.temp`, dan `.log` di `/data` dan `/cache` yang bukan bagian dari cache. Ditampilkan supaya Anda tahu apa yang ada, tapi aplikasi tidak menghapusnya.
+
+File `.log`, `.tmp`, dan `.temp` di `/data` tidak ditampilkan dan tidak pernah dihapus, karena sering dipakai sebagai database atau data sistem.
 
 ## Yang TIDAK pernah disentuh
 
 - Foto, video, dan dokumen Anda
 - Database, login, dan pengaturan aplikasi yang masih terpasang
-- Folder sistem seperti `/system`, `/vendor`, dan `/data/system`
+- Folder sistem seperti `/system`, `/vendor`, dan `/data/system` (kecuali `dropbox`)
 - Modul root di `/data/adb`
 - Isi folder `Android` selain cache dan sisa aplikasi
 - Aplikasi sistem inti (android, systemui, settings, phone, shell, providers)
@@ -26,7 +27,7 @@ Aturan ini ada di `Cleaner.java`. Setiap path dicek ulang sebelum dihapus.
 
 ## Cara memakai
 
-- **Pindai**: mencari semua yang bisa dibersihkan dan yang hanya info. Memindai `/data` dan penyimpanan bisa butuh beberapa menit.
+- **Pindai**: mencari semua yang bisa dibersihkan di root dan penyimpanan internal. Bisa butuh beberapa menit.
 - **Pilih semua aman**: mencentang semua item yang bisa dihapus, kecuali sisa aplikasi.
 - **Hapus yang dipilih**: menghapus item yang tercentang setelah Anda konfirmasi.
 
