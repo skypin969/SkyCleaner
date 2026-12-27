@@ -94,6 +94,10 @@ public class MainActivity extends Activity {
         tombolPindai.setEnabled(false);
         tombolPilihSemua.setEnabled(false);
         tombolHapus.setEnabled(false);
+        // Daftar lama dikosongkan dulu, supaya tidak terlihat seolah belum ada yang berubah.
+        daftar.clear();
+        kotakCentang.clear();
+        wadahDaftar.removeAllViews();
         status.setText("Memindai root dan penyimpanan internal, mohon tunggu. Bisa butuh beberapa detik. Saat pertama kali, HP akan meminta izin root.");
 
         new Thread(() -> {

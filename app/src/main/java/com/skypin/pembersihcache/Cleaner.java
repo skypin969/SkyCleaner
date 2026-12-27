@@ -33,6 +33,9 @@ public class Cleaner {
     public static final int JENIS_LOG_SISTEM = 3;   // crash log di /data/tombstones, /data/anr, /data/system/dropbox, tidak dicentang
     public static final int JENIS_SISA = 4;         // sisa aplikasi yang sudah di-uninstall, tidak dicentang
 
+    // Folder kosong memakan 4 KB menurut du. Ukuran sekecil ini tidak perlu ditampilkan.
+    private static final long BATAS_KOSONG_KB = 4;
+
     public static class Item {
         public final int jenis;
         public final String path;
@@ -82,16 +85,16 @@ public class Cleaner {
     private static final String CARI_SAMPAH_PENYIMPANAN =
             "\\( -name '*.tmp' -o -name '*.temp' -o -name '.trashed-*' \\)";
 
-    // Ukur folder hanya kalau ada isinya. Folder kosong hanya memakan 4 KB dan tidak perlu ditampilkan.
-    private static final String DU_ISI_FIND =
-            "-exec sh -c 'if [ -n \"$(ls -A \"$1\" 2>/dev/null)\" ]; then du -sk \"$1\"; fi' sh {} \\; 2>/dev/null;";
-
     /** Memindai seluruh root dan penyimpanan internal. Dipanggil di luar thread utama. */
     public static List<Item> pindai() throws Exception {
         return urai(jalankanRoot(skripPindai()));
     }
 
-    /** Perintah pemindaian. Hanya membaca, tidak mengubah apa pun. */
+    /**
+     * Perintah pemindaian. Hanya membaca, tidak mengubah apa pun.
+     * du dipanggil sekali untuk banyak folder (-exec ... {} +), karena menjalankan proses baru
+     * untuk setiap folder membuat pemindaian sangat lambat di HP.
+     */
     public static String skripPindai() {
         return
                 "pm list packages 2>/dev/null;" +
@@ -99,20 +102,20 @@ public class Cleaner {
                 // /data/media dan /data/adb tidak pernah diproses.
                 "find / \\( -path /proc -o -path /sys -o -path /dev -o -path /mnt -o -path /storage " +
                 "-o -path /system -o -path /vendor -o -path /product -o -path /odm -o -path /apex " +
-                "-o -path /data/media -o -path /data/adb \\) -prune -o -type d " + CARI_CACHE + " " + DU_ISI_FIND +
-                "for d in /data/data/*; do for c in cache code_cache; do [ -n \"$(ls -A \"$d/$c\" 2>/dev/null)\" ] && du -sk \"$d/$c\"; done; done 2>/dev/null;" +
-                "for d in /data/user_de/0/*; do for c in cache code_cache; do [ -n \"$(ls -A \"$d/$c\" 2>/dev/null)\" ] && du -sk \"$d/$c\"; done; done 2>/dev/null;" +
+                "-o -path /data/media -o -path /data/adb \\) -prune -o -type d " + CARI_CACHE +
+                " -exec du -sk {} + 2>/dev/null;" +
                 // Penyimpanan internal: thumbnail dan file sementara di seluruh folder, kecuali Android.
-                "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type d -name .thumbnails " + DU_ISI_FIND +
+                "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type d -name .thumbnails" +
+                " -exec du -sk {} + 2>/dev/null;" +
                 "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type f " + CARI_SAMPAH_PENYIMPANAN +
                 " -exec du -sk {} + 2>/dev/null;" +
                 // Cache di dalam Android/data, termasuk yang lebih dalam.
-                "for d in /storage/emulated/0/Android/data/*; do [ -n \"$(ls -A \"$d/cache\" 2>/dev/null)\" ] && du -sk \"$d/cache\"; done 2>/dev/null;" +
-                "find /storage/emulated/0/Android/data -type d " + CARI_CACHE + " " + DU_ISI_FIND +
+                "find /storage/emulated/0/Android/data -type d " + CARI_CACHE +
+                " -exec du -sk {} + 2>/dev/null;" +
                 // Log crash sistem.
-                "for d in /data/tombstones /data/anr /data/system/dropbox; do [ -n \"$(ls -A \"$d\" 2>/dev/null)\" ] && du -sk \"$d\"; done 2>/dev/null;" +
+                "du -sk /data/tombstones /data/anr /data/system/dropbox 2>/dev/null;" +
                 // Sisa aplikasi di Android/data dan obb.
-                "for d in /storage/emulated/0/Android/data/* /storage/emulated/0/Android/obb/*; do [ -n \"$(ls -A \"$d\" 2>/dev/null)\" ] && du -sk \"$d\"; done 2>/dev/null";
+                "du -sk /storage/emulated/0/Android/data/* /storage/emulated/0/Android/obb/* 2>/dev/null";
     }
 
     /** Mengubah keluaran shell menjadi daftar item. Dipisah dari pindai() agar bisa diuji. */
@@ -151,18 +154,23 @@ public class Cleaner {
 
             String paketCache = paketCache(path);
             if (paketCache != null) {
-                if (!dilindungi(paketCache)) {
+                if (!dilindungi(paketCache) && kb > BATAS_KOSONG_KB) {
                     hasil.add(new Item(JENIS_CACHE, path, paketCache, kb, 0, true));
                 }
             } else if (apakahThumbnail(path)) {
-                hasil.add(new Item(JENIS_THUMBNAIL, path, "", kb, 0, true));
+                if (kb > BATAS_KOSONG_KB) {
+                    hasil.add(new Item(JENIS_THUMBNAIL, path, "", kb, 0, true));
+                }
             } else if (apakahLogSistem(path)) {
-                hasil.add(new Item(JENIS_LOG_SISTEM, path, "", kb, 0, false));
+                if (kb > BATAS_KOSONG_KB) {
+                    hasil.add(new Item(JENIS_LOG_SISTEM, path, "", kb, 0, false));
+                }
             } else if (apakahSampahPenyimpanan(path)) {
                 tambahKeGrup(grupSampah, path, kb);
             } else if (daftarPaketAda) {
                 String paketSisa = ambil(POLA_SISA, path, 1);
-                if (paketSisa != null && !dilindungi(paketSisa) && !terpasang.contains(paketSisa)) {
+                if (paketSisa != null && !dilindungi(paketSisa) && !terpasang.contains(paketSisa)
+                        && kb > BATAS_KOSONG_KB) {
                     hasil.add(new Item(JENIS_SISA, path, paketSisa, kb, 0, false));
                 }
             }
