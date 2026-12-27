@@ -33,6 +33,14 @@ public class MainActivity extends Activity {
         akar.setOrientation(LinearLayout.VERTICAL);
         int jarak = dp(16);
         akar.setPadding(jarak, jarak, jarak, jarak);
+        // Android 15+ menampilkan layar edge-to-edge, jadi isi perlu jarak dari status bar dan navigasi.
+        akar.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(jarak,
+                    jarak + insets.getSystemWindowInsetTop(),
+                    jarak,
+                    jarak + insets.getSystemWindowInsetBottom());
+            return insets;
+        });
 
         TextView judul = new TextView(this);
         judul.setText("Pembersih Cache (Root)");
