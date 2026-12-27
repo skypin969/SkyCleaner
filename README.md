@@ -1,21 +1,32 @@
 # SkyCleaner
 
-Aplikasi Android untuk membersihkan cache, file sampah, dan sisa aplikasi yang sudah di-uninstall. Membutuhkan akses root.
+Aplikasi Android untuk membersihkan cache, file sampah, log crash, dan sisa aplikasi. Membutuhkan akses root.
 
-## Yang dibersihkan
+## Yang dipindai
 
-- **Cache aplikasi**: isi folder cache dan code_cache milik aplikasi. Otomatis tercentang.
-- **File sampah**: folder .thumbnails. Akan dibuat ulang otomatis oleh HP. Otomatis tercentang.
-- **Sisa aplikasi**: folder di Android/data atau Android/obb milik aplikasi yang sudah tidak terpasang. Tidak tercentang otomatis, karena bisa berisi data game atau save.
+Pemindaian hanya membaca. Tidak ada yang dihapus sebelum Anda memilih dan menekan **Hapus yang dipilih**.
 
-## Yang TIDAK disentuh
+- **Cache aplikasi** (otomatis tercentang): folder cache dan code_cache di data aplikasi, termasuk cache WebView, di `/data/data`, `/data/user_de`, dan `Android/data`.
+- **Thumbnail** (otomatis tercentang): folder .thumbnails di penyimpanan. HP akan membuatnya lagi nanti.
+- **File sampah** (tidak tercentang): file `.tmp`, `.temp`, `.log`, dan `.trashed-*` di penyimpanan, kecuali folder `Android`. Dikelompokkan per folder. Di folder Download, file `.tmp` bisa saja unduhan yang belum selesai, jadi periksa dulu.
+- **Log crash sistem** (tidak tercentang): isi `/data/tombstones` dan `/data/anr`.
+- **Sisa aplikasi** (tidak tercentang): folder di `Android/data` dan `Android/obb` milik aplikasi yang sudah tidak terpasang. Bisa berisi data game atau save.
 
-- Foto, video, dan dokumen
+## Yang TIDAK pernah disentuh
+
+- Foto, video, dan dokumen Anda
 - Database, login, dan pengaturan aplikasi yang masih terpasang
-- Folder sistem (/system, /vendor, /data/system, dan sejenisnya)
-- Aplikasi sistem inti (android, systemui, settings, phone, providers)
+- Folder sistem seperti `/system`, `/vendor`, `/data/system`, dan `/data/adb`
+- Isi folder `Android` selain cache dan sisa aplikasi
+- Aplikasi sistem inti (android, systemui, settings, phone, shell, providers)
 
-Penghapusan hanya menyentuh lokasi yang ada di daftar aman di `Cleaner.java`.
+Aturan ini ada di `Cleaner.java`. Setiap path dicek ulang sebelum dihapus.
+
+## Cara memakai
+
+- **Pindai**: mencari semua yang bisa dibersihkan. Pemindaian seluruh penyimpanan bisa butuh beberapa menit.
+- **Pilih semua aman**: mencentang semua item kecuali sisa aplikasi.
+- **Hapus yang dipilih**: menghapus item yang tercentang setelah Anda konfirmasi.
 
 ## Cara mendapatkan APK lewat GitHub
 
@@ -25,8 +36,7 @@ Penghapusan hanya menyentuh lokasi yang ada di daftar aman di `Cleaner.java`.
 4. Buka hasil run tersebut, lalu unduh **pembersih-cache-apk** di bagian Artifacts.
 5. Buka file zip yang diunduh, lalu pasang `app-debug.apk` di HP. Izinkan pemasangan dari sumber ini jika diminta.
 6. Buka aplikasi. Saat diminta izin root, pilih **Izinkan**.
-7. Tekan **Pindai**, centang yang ingin dihapus, lalu tekan **Hapus yang dipilih**.
 
 ## Status
 
-Belum diuji di HP. Jika build gagal atau aplikasi error saat dipakai, kirim pesan errornya.
+Logika pemindaian dan perintah hapus sudah diuji dengan data contoh, tapi belum diuji di HP. Jika build gagal atau aplikasi error saat dipakai, kirim pesan errornya.

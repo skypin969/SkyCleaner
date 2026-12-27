@@ -19,10 +19,12 @@ public class MainActivity extends Activity {
 
     private final Handler utama = new Handler(Looper.getMainLooper());
     private final List<Cleaner.Item> daftar = new ArrayList<>();
+    private final List<CheckBox> kotakCentang = new ArrayList<>();
 
     private LinearLayout wadahDaftar;
     private TextView status;
     private Button tombolPindai;
+    private Button tombolPilihSemua;
     private Button tombolHapus;
 
     @Override
@@ -51,21 +53,32 @@ public class MainActivity extends Activity {
         status.setText("Tekan Pindai untuk melihat apa saja yang bisa dibersihkan.");
         akar.addView(status);
 
-        LinearLayout baris = new LinearLayout(this);
-        baris.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout baris1 = new LinearLayout(this);
+        baris1.setOrientation(LinearLayout.HORIZONTAL);
 
         tombolPindai = new Button(this);
         tombolPindai.setText("Pindai");
         tombolPindai.setOnClickListener(v -> pindai());
-        baris.addView(tombolPindai);
+        baris1.addView(tombolPindai);
+
+        tombolPilihSemua = new Button(this);
+        tombolPilihSemua.setText("Pilih semua aman");
+        tombolPilihSemua.setEnabled(false);
+        tombolPilihSemua.setOnClickListener(v -> pilihSemuaAman());
+        baris1.addView(tombolPilihSemua);
+
+        akar.addView(baris1);
+
+        LinearLayout baris2 = new LinearLayout(this);
+        baris2.setOrientation(LinearLayout.HORIZONTAL);
 
         tombolHapus = new Button(this);
         tombolHapus.setText("Hapus yang dipilih");
         tombolHapus.setEnabled(false);
         tombolHapus.setOnClickListener(v -> konfirmasiHapus());
-        baris.addView(tombolHapus);
+        baris2.addView(tombolHapus);
 
-        akar.addView(baris);
+        akar.addView(baris2);
 
         ScrollView gulir = new ScrollView(this);
         wadahDaftar = new LinearLayout(this);
@@ -79,8 +92,9 @@ public class MainActivity extends Activity {
 
     private void pindai() {
         tombolPindai.setEnabled(false);
+        tombolPilihSemua.setEnabled(false);
         tombolHapus.setEnabled(false);
-        status.setText("Memindai... mohon tunggu. Saat pertama kali, HP akan meminta izin root.");
+        status.setText("Memindai... mohon tunggu. Pemindaian seluruh penyimpanan bisa butuh waktu. Saat pertama kali, HP akan meminta izin root.");
 
         new Thread(() -> {
             try {
@@ -96,23 +110,42 @@ public class MainActivity extends Activity {
         tombolPindai.setEnabled(true);
         daftar.clear();
         daftar.addAll(hasil);
+        kotakCentang.clear();
         wadahDaftar.removeAllViews();
 
         if (hasil.isEmpty()) {
             status.setText("Tidak ada yang perlu dibersihkan, atau izin root belum diberikan.");
+            tombolPilihSemua.setEnabled(false);
             tombolHapus.setEnabled(false);
             return;
         }
 
         for (Cleaner.Item it : daftar) {
             CheckBox kotak = new CheckBox(this);
-            kotak.setText(it.judul() + "\n" + it.path + "\n" + Cleaner.ukuran(it.ukuranKb));
+            String teks = it.judul() + "\n" + it.path + "\n" + Cleaner.ukuran(it.ukuranKb);
+            if (it.jumlahFile > 0) {
+                teks += " · " + it.jumlahFile + " file";
+            }
+            kotak.setText(teks);
             kotak.setChecked(it.dipilih);
             kotak.setOnCheckedChangeListener((tombolKotak, dicentang) -> {
                 it.dipilih = dicentang;
                 perbaruiRingkasan();
             });
+            kotakCentang.add(kotak);
             wadahDaftar.addView(kotak);
+        }
+        tombolPilihSemua.setEnabled(true);
+        perbaruiRingkasan();
+    }
+
+    /** Centang semua item, kecuali sisa aplikasi (karena bisa berisi data game atau save). */
+    private void pilihSemuaAman() {
+        for (int i = 0; i < daftar.size(); i++) {
+            Cleaner.Item it = daftar.get(i);
+            boolean pilih = it.jenis != Cleaner.JENIS_SISA;
+            it.dipilih = pilih;
+            kotakCentang.get(i).setChecked(pilih);
         }
         perbaruiRingkasan();
     }
@@ -133,18 +166,24 @@ public class MainActivity extends Activity {
     private void konfirmasiHapus() {
         int n = 0;
         long total = 0;
+        boolean adaSisa = false;
         for (Cleaner.Item it : daftar) {
             if (it.dipilih) {
                 n++;
                 total += it.ukuranKb;
+                if (it.jenis == Cleaner.JENIS_SISA) adaSisa = true;
             }
+        }
+
+        String pesan = "Perkiraan ruang yang dibebaskan: " + Cleaner.ukuran(total) + ".\n\n"
+                + "Penghapusan tidak bisa dibatalkan.";
+        if (adaSisa) {
+            pesan += "\n\nAda sisa aplikasi yang dipilih. Pastikan Anda tidak membutuhkan datanya, misalnya save game.";
         }
 
         new AlertDialog.Builder(this)
                 .setTitle("Hapus " + n + " item?")
-                .setMessage("Perkiraan ruang yang dibebaskan: " + Cleaner.ukuran(total) + ".\n\n"
-                        + "Yang dihapus hanya isi cache, file sampah, dan sisa aplikasi yang Anda centang. "
-                        + "Penghapusan tidak bisa dibatalkan.")
+                .setMessage(pesan)
                 .setPositiveButton("Hapus", (dialog, which) -> hapusSekarang())
                 .setNegativeButton("Batal", null)
                 .show();
@@ -157,6 +196,7 @@ public class MainActivity extends Activity {
         }
 
         tombolPindai.setEnabled(false);
+        tombolPilihSemua.setEnabled(false);
         tombolHapus.setEnabled(false);
         status.setText("Menghapus...");
 
