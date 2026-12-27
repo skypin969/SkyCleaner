@@ -16,14 +16,16 @@ import java.util.regex.Pattern;
  * Pemindaian dan penghapusan.
  *
  * Pemindaian membaca seluruh root (/) dan penyimpanan internal, lalu hanya menampilkan item yang
- * boleh dihapus dan berisi data. Folder kosong tidak ditampilkan.
+ * boleh dihapus dan berisi data. Folder kosong ditampilkan terpisah.
  * Penghapusan hanya menyentuh path yang lolos pengecekan di bawah ini. Yang tidak pernah disentuh:
  * - folder sistem (/system, /vendor, /data/system kecuali dropbox, /data/adb, dan sejenisnya)
  * - data aplikasi yang masih terpasang, kecuali folder cache-nya
  * - isi folder Android/ di penyimpanan, kecuali cache dan sisa aplikasi
+ * - folder tingkat atas penyimpanan (Download, DCIM, Pictures, dan sebagainya), meskipun kosong
  * - file di folder pengguna (Download, DCIM, dan sebagainya), kecuali .tmp, .temp, dan .trashed-*
  * - file .log, .tmp, dan .temp di /data, karena bisa bagian dari database atau data sistem
  * - aplikasi sistem inti (android, systemui, settings, phone, shell, providers)
+ * Folder kosong dihapus dengan rmdir, yang hanya menghapus folder yang benar-benar kosong.
  */
 public class Cleaner {
 
@@ -32,9 +34,16 @@ public class Cleaner {
     public static final int JENIS_FILE_SAMPAH = 2;  // .tmp/.temp/.trashed per folder penyimpanan, tidak dicentang
     public static final int JENIS_LOG_SISTEM = 3;   // crash log di /data/tombstones, /data/anr, /data/system/dropbox, tidak dicentang
     public static final int JENIS_SISA = 4;         // sisa aplikasi yang sudah di-uninstall, tidak dicentang
+    public static final int JENIS_FOLDER_KOSONG = 5; // folder kosong di dalam folder pengguna, tidak dicentang
+    public static final int JENIS_CACHE_KOSONG = 6;  // folder cache yang kosong di data aplikasi, dicentang otomatis
 
     // Folder kosong memakan 4 KB menurut du. Ukuran sekecil ini tidak perlu ditampilkan.
     private static final long BATAS_KOSONG_KB = 4;
+
+    // Folder kosong yang akan dihapus dihitung 4 KB per folder, sesuai blok terkecil di penyimpanan.
+    private static final long KB_PER_FOLDER_KOSONG = 4;
+
+    private static final String AWALAN_PENYIMPANAN = "/storage/emulated/0/";
 
     public static class Item {
         public final int jenis;
@@ -43,6 +52,8 @@ public class Cleaner {
         public final long ukuranKb;
         public final int jumlahFile;
         public boolean dipilih;
+        // Hanya dipakai untuk folder kosong: daftar folder yang akan dihapus dengan rmdir.
+        public final List<String> daftarFolder = new ArrayList<>();
 
         Item(int jenis, String path, String paket, long ukuranKb, int jumlahFile, boolean dipilih) {
             this.jenis = jenis;
@@ -53,12 +64,19 @@ public class Cleaner {
             this.dipilih = dipilih;
         }
 
+        /** True untuk folder kosong, yang tidak punya isi untuk ditampilkan. */
+        public boolean adalahKosong() {
+            return jenis == JENIS_FOLDER_KOSONG || jenis == JENIS_CACHE_KOSONG;
+        }
+
         public String judul() {
             switch (jenis) {
                 case JENIS_CACHE: return "Cache aplikasi";
                 case JENIS_THUMBNAIL: return "Thumbnail";
                 case JENIS_FILE_SAMPAH: return "File sampah";
                 case JENIS_LOG_SISTEM: return "Log crash sistem";
+                case JENIS_FOLDER_KOSONG: return "Folder kosong di penyimpanan (" + jumlahFile + ")";
+                case JENIS_CACHE_KOSONG: return "Cache kosong (" + jumlahFile + ")";
                 default: return "Sisa aplikasi (periksa dulu, bisa berisi data game)";
             }
         }
@@ -94,6 +112,7 @@ public class Cleaner {
      * Perintah pemindaian. Hanya membaca, tidak mengubah apa pun.
      * du dipanggil sekali untuk banyak folder (-exec ... {} +), karena menjalankan proses baru
      * untuk setiap folder membuat pemindaian sangat lambat di HP.
+     * Baris yang hanya berisi path berasal dari find -empty, yaitu folder kosong.
      */
     public static String skripPindai() {
         return
@@ -104,14 +123,17 @@ public class Cleaner {
                 "-o -path /system -o -path /vendor -o -path /product -o -path /odm -o -path /apex " +
                 "-o -path /data/media -o -path /data/adb \\) -prune -o -type d " + CARI_CACHE +
                 " -exec du -sk {} + 2>/dev/null;" +
-                // Penyimpanan internal: thumbnail dan file sementara di seluruh folder, kecuali Android.
+                // Penyimpanan internal: thumbnail, file sementara, dan folder kosong, kecuali Android.
                 "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type d -name .thumbnails" +
                 " -exec du -sk {} + 2>/dev/null;" +
                 "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type f " + CARI_SAMPAH_PENYIMPANAN +
                 " -exec du -sk {} + 2>/dev/null;" +
-                // Cache di dalam Android/data, termasuk yang lebih dalam.
+                "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type d -empty -print 2>/dev/null;" +
+                // Cache di Android/data, dan folder cache yang kosong di data aplikasi.
                 "find /storage/emulated/0/Android/data -type d " + CARI_CACHE +
                 " -exec du -sk {} + 2>/dev/null;" +
+                "find /data/data /data/user_de/0 /storage/emulated/0/Android/data -mindepth 2 -maxdepth 2 -type d " +
+                CARI_CACHE + " -empty -print 2>/dev/null;" +
                 // Log crash sistem.
                 "du -sk /data/tombstones /data/anr /data/system/dropbox 2>/dev/null;" +
                 // Sisa aplikasi di Android/data dan obb.
@@ -135,10 +157,23 @@ public class Cleaner {
         Set<String> sudahDiproses = new HashSet<>();
         // File sampah penyimpanan dikelompokkan per folder: folder -> [jumlah file, total KB]
         Map<String, long[]> grupSampah = new LinkedHashMap<>();
+        List<String> kosongPenyimpanan = new ArrayList<>();
+        List<String> kosongCache = new ArrayList<>();
 
         for (String b : baris) {
             int tab = b.indexOf('\t');
-            if (tab < 0) continue;
+            if (tab < 0) {
+                // Baris berisi path saja berasal dari find -empty.
+                String p = b.trim();
+                if (!p.startsWith("/") || !sudahDiproses.add(p)) continue;
+                String paketKosong = paketCache(p);
+                if (paketKosong != null) {
+                    if (!dilindungi(paketKosong)) kosongCache.add(p);
+                } else if (apakahFolderKosongPenyimpanan(p)) {
+                    kosongPenyimpanan.add(p);
+                }
+                continue;
+            }
 
             long kb;
             try {
@@ -184,6 +219,9 @@ public class Cleaner {
         }
 
         tambahGrup(bersih, grupSampah, JENIS_FILE_SAMPAH);
+        tambahFolderKosong(bersih, kosongPenyimpanan, JENIS_FOLDER_KOSONG, AWALAN_PENYIMPANAN, false);
+        tambahFolderKosong(bersih, kosongCache, JENIS_CACHE_KOSONG,
+                "/data/data, /data/user_de/0, Android/data", true);
         // Yang paling besar ditampilkan lebih dulu.
         bersih.sort((a, b) -> Long.compare(b.ukuranKb, a.ukuranKb));
         return bersih;
@@ -205,6 +243,17 @@ public class Cleaner {
 
         for (Item it : pilihan) {
             if (!it.dipilih) continue;
+
+            if (it.adalahKosong()) {
+                // rmdir hanya menghapus folder yang benar-benar kosong, jadi tidak mungkin menghapus isi.
+                for (String f : it.daftarFolder) {
+                    if (bolehRmdir(it.jenis, f)) {
+                        skrip.append("rmdir -- '").append(f).append("' 2>/dev/null; ");
+                    }
+                }
+                continue;
+            }
+
             String p = it.path;
             if (!aman(p)) continue;
 
@@ -253,6 +302,20 @@ public class Cleaner {
         return p.matches("^/[A-Za-z0-9_./ -]+$") && !p.contains("..");
     }
 
+    /** Folder kosong yang boleh dihapus: di dalam folder pengguna, tapi bukan folder tingkat atas atau Android. */
+    private static boolean apakahFolderKosongPenyimpanan(String path) {
+        if (!path.startsWith(AWALAN_PENYIMPANAN) || path.startsWith("/storage/emulated/0/Android")) return false;
+        return path.substring(AWALAN_PENYIMPANAN.length()).contains("/");
+    }
+
+    /** Hanya folder yang lolos pengecekan ini yang boleh dihapus dengan rmdir. */
+    private static boolean bolehRmdir(int jenis, String f) {
+        if (!aman(f)) return false;
+        if (jenis == JENIS_FOLDER_KOSONG) return apakahFolderKosongPenyimpanan(f);
+        String paket = paketCache(f);
+        return paket != null && !dilindungi(paket);
+    }
+
     private static String paketCache(String path) {
         String paket = ambil(POLA_CACHE_DATA, path, 1);
         if (paket == null) paket = ambil(POLA_CACHE_SD, path, 1);
@@ -260,7 +323,7 @@ public class Cleaner {
     }
 
     private static boolean apakahThumbnail(String path) {
-        return path.startsWith("/storage/emulated/0/")
+        return path.startsWith(AWALAN_PENYIMPANAN)
                 && !path.contains("/Android/")
                 && path.endsWith("/.thumbnails");
     }
@@ -272,7 +335,7 @@ public class Cleaner {
     }
 
     private static boolean apakahFolderPenyimpanan(String path) {
-        return path.startsWith("/storage/emulated/0/") && !path.startsWith("/storage/emulated/0/Android");
+        return path.startsWith(AWALAN_PENYIMPANAN) && !path.startsWith("/storage/emulated/0/Android");
     }
 
     private static boolean apakahSampahPenyimpanan(String path) {
@@ -302,6 +365,15 @@ public class Cleaner {
             long[] g = e.getValue();
             tujuan.add(new Item(jenis, e.getKey(), "", g[1], (int) g[0], false));
         }
+    }
+
+    /** Menambahkan satu item untuk semua folder kosong dari satu kategori. */
+    private static void tambahFolderKosong(List<Item> tujuan, List<String> daftar, int jenis,
+                                           String tampil, boolean dipilih) {
+        if (daftar.isEmpty()) return;
+        Item it = new Item(jenis, tampil, "", KB_PER_FOLDER_KOSONG * daftar.size(), daftar.size(), dipilih);
+        it.daftarFolder.addAll(daftar);
+        tujuan.add(it);
     }
 
     /** True jika ada item cache lain yang merupakan induk dari path ini. */

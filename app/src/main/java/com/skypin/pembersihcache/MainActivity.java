@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
         for (Cleaner.Item it : daftar) {
             CheckBox kotak = new CheckBox(this);
             String teks = it.judul() + "\n" + it.path + "\n" + Cleaner.ukuran(it.ukuranKb);
-            if (it.jumlahFile > 0) {
+            if (it.jumlahFile > 0 && !it.adalahKosong()) {
                 teks += " · " + it.jumlahFile + " file";
             }
             kotak.setText(teks);
@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
     private void pilihSemuaAman() {
         for (int i = 0; i < daftar.size(); i++) {
             Cleaner.Item it = daftar.get(i);
-            boolean pilih = it.jenis != Cleaner.JENIS_SISA;
+            boolean pilih = it.jenis != Cleaner.JENIS_SISA && it.jenis != Cleaner.JENIS_FOLDER_KOSONG;
             it.dipilih = pilih;
             kotakCentang.get(i).setChecked(pilih);
         }

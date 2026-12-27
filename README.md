@@ -11,6 +11,10 @@ Pemindaian hanya membaca. Yang dipindai adalah seluruh root (`/`) dan penyimpana
 - **File sampah** (tidak tercentang): file `.tmp`, `.temp`, dan `.trashed-*` di penyimpanan, kecuali folder `Android`. Dikelompokkan per folder.
 - **Log crash sistem** (tidak tercentang): isi `/data/tombstones`, `/data/anr`, dan `/data/system/dropbox`.
 - **Sisa aplikasi** (tidak tercentang): folder di `Android/data` dan `Android/obb` milik aplikasi yang sudah tidak terpasang. Bisa berisi data game atau save.
+- **Cache kosong** (otomatis tercentang): folder cache yang kosong di data aplikasi.
+- **Folder kosong** (tidak tercentang): folder kosong di dalam folder pengguna di penyimpanan, misalnya `Pictures/nama` yang kosong.
+
+Folder kosong dihapus dengan `rmdir`, yang hanya menghapus folder yang benar-benar kosong. Folder tingkat atas seperti `Download` dan `DCIM` tidak pernah dihapus, meskipun kosong.
 
 File `.log`, `.tmp`, dan `.temp` di `/data` tidak ditampilkan dan tidak pernah dihapus, karena sering dipakai sebagai database atau data sistem.
 
@@ -20,6 +24,7 @@ File `.log`, `.tmp`, dan `.temp` di `/data` tidak ditampilkan dan tidak pernah d
 - Database, login, dan pengaturan aplikasi yang masih terpasang
 - Folder sistem seperti `/system`, `/vendor`, dan `/data/system` (kecuali `dropbox`)
 - Modul root di `/data/adb`
+- Folder tingkat atas penyimpanan (Download, DCIM, Pictures, dan sebagainya), meskipun kosong
 - Isi folder `Android` selain cache dan sisa aplikasi
 - Aplikasi sistem inti (android, systemui, settings, phone, shell, providers)
 
@@ -28,7 +33,7 @@ Aturan ini ada di `Cleaner.java`. Setiap path dicek ulang sebelum dihapus.
 ## Cara memakai
 
 - **Pindai**: mencari semua yang bisa dibersihkan di root dan penyimpanan internal.
-- **Pilih semua aman**: mencentang semua item yang bisa dihapus, kecuali sisa aplikasi.
+- **Pilih semua aman**: mencentang semua item yang bisa dihapus, kecuali sisa aplikasi dan folder kosong di penyimpanan.
 - **Hapus yang dipilih**: menghapus item yang tercentang setelah Anda konfirmasi.
 
 ## Cara mendapatkan APK lewat GitHub
