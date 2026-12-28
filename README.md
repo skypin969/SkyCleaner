@@ -4,7 +4,7 @@ Aplikasi Android untuk membersihkan cache, file sementara, log crash, dan sisa a
 
 ## Yang dipindai
 
-Pemindaian hanya membaca. Yang dipindai adalah seluruh root (`/`) dan penyimpanan internal (`/storage/emulated/0`). Hanya item yang aman dihapus dan berisi data yang ditampilkan. Folder kosong tidak ditampilkan. Tidak ada yang dihapus sebelum Anda memilih dan menekan **Hapus yang dipilih**.
+Pemindaian hanya membaca. Yang dipindai adalah seluruh root (`/`) dan penyimpanan internal (`/storage/emulated/0`). Hanya item yang aman dihapus dan berisi data yang ditampilkan. Folder kosong ditampilkan terpisah. Tidak ada yang dihapus sebelum Anda memilih dan menekan **Hapus yang dipilih**.
 
 - **Cache aplikasi** (otomatis tercentang): folder cache dan code_cache di `/data/data`, `/data/user_de`, dan `Android/data`, termasuk cache WebView dan folder cache yang lebih dalam.
 - **Thumbnail** (otomatis tercentang): folder `.thumbnails` di penyimpanan. HP akan membuatnya lagi nanti.
@@ -14,7 +14,7 @@ Pemindaian hanya membaca. Yang dipindai adalah seluruh root (`/`) dan penyimpana
 - **Cache kosong** (otomatis tercentang): folder cache yang kosong di data aplikasi.
 - **Folder kosong** (tidak tercentang): folder kosong di dalam folder pengguna di penyimpanan, misalnya `Pictures/nama` yang kosong.
 
-Folder kosong dihapus dengan `rmdir`, yang hanya menghapus folder yang benar-benar kosong. Folder tingkat atas seperti `Download` dan `DCIM` tidak pernah dihapus, meskipun kosong.
+Folder kosong dihapus dengan `rmdir`, yang hanya menghapus folder yang benar-benar kosong. Folder tingkat atas seperti `Download` dan `DCIM` tidak pernah dihapus, meskipun kosong. Nama folder kosong ditampilkan satu per satu di dalam item. Folder yang namanya memakai karakter selain huruf, angka, titik, garis bawah, strip, dan spasi, misalnya tanda kurung atau `&`, tidak ditampilkan karena tidak aman untuk perintah hapus.
 
 File `.log`, `.tmp`, dan `.temp` di `/data` tidak ditampilkan dan tidak pernah dihapus, karena sering dipakai sebagai database atau data sistem.
 

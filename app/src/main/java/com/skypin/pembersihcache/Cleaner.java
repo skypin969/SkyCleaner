@@ -45,6 +45,9 @@ public class Cleaner {
 
     private static final String AWALAN_PENYIMPANAN = "/storage/emulated/0/";
 
+    // Jumlah nama folder kosong yang ditampilkan di satu item.
+    private static final int BATAS_RINCIAN = 10;
+
     public static class Item {
         public final int jenis;
         public final String path;
@@ -67,6 +70,22 @@ public class Cleaner {
         /** True untuk folder kosong, yang tidak punya isi untuk ditampilkan. */
         public boolean adalahKosong() {
             return jenis == JENIS_FOLDER_KOSONG || jenis == JENIS_CACHE_KOSONG;
+        }
+
+        /** Nama folder kosong yang akan dihapus, tanpa awalan /storage/emulated/0/. Dibatasi agar tidak terlalu panjang. */
+        public String rincianFolder() {
+            StringBuilder sb = new StringBuilder();
+            int n = 0;
+            for (String f : daftarFolder) {
+                if (n == BATAS_RINCIAN) break;
+                if (n > 0) sb.append('\n');
+                sb.append(f.startsWith(AWALAN_PENYIMPANAN) ? f.substring(AWALAN_PENYIMPANAN.length()) : f);
+                n++;
+            }
+            if (daftarFolder.size() > BATAS_RINCIAN) {
+                sb.append("\ndan ").append(daftarFolder.size() - BATAS_RINCIAN).append(" folder lainnya");
+            }
+            return sb.toString();
         }
 
         public String judul() {
@@ -166,10 +185,11 @@ public class Cleaner {
                 // Baris berisi path saja berasal dari find -empty.
                 String p = b.trim();
                 if (!p.startsWith("/") || !sudahDiproses.add(p)) continue;
+                // Dicek dengan aturan yang sama dengan penghapusan, supaya yang tampil pasti bisa dihapus.
                 String paketKosong = paketCache(p);
                 if (paketKosong != null) {
-                    if (!dilindungi(paketKosong)) kosongCache.add(p);
-                } else if (apakahFolderKosongPenyimpanan(p)) {
+                    if (bolehRmdir(JENIS_CACHE_KOSONG, p)) kosongCache.add(p);
+                } else if (bolehRmdir(JENIS_FOLDER_KOSONG, p)) {
                     kosongPenyimpanan.add(p);
                 }
                 continue;

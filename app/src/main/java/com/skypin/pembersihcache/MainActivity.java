@@ -126,7 +126,9 @@ public class MainActivity extends Activity {
 
         for (Cleaner.Item it : daftar) {
             CheckBox kotak = new CheckBox(this);
-            String teks = it.judul() + "\n" + it.path + "\n" + Cleaner.ukuran(it.ukuranKb);
+            // Folder kosong menampilkan nama foldernya, supaya jelas folder mana yang akan dihapus.
+            String lokasi = it.jenis == Cleaner.JENIS_FOLDER_KOSONG ? it.rincianFolder() : it.path;
+            String teks = it.judul() + "\n" + lokasi + "\n" + Cleaner.ukuran(it.ukuranKb);
             if (it.jumlahFile > 0 && !it.adalahKosong()) {
                 teks += " · " + it.jumlahFile + " file";
             }
