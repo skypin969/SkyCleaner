@@ -149,7 +149,8 @@ public class MainActivity extends Activity {
     private void pilihSemuaAman() {
         for (int i = 0; i < daftar.size(); i++) {
             Cleaner.Item it = daftar.get(i);
-            boolean pilih = it.jenis != Cleaner.JENIS_SISA && it.jenis != Cleaner.JENIS_FOLDER_KOSONG;
+            boolean pilih = it.jenis != Cleaner.JENIS_SISA && it.jenis != Cleaner.JENIS_FOLDER_KOSONG
+                    && it.jenis != Cleaner.JENIS_LOST_DIR;
             it.dipilih = pilih;
             kotakCentang.get(i).setChecked(pilih);
         }
@@ -173,11 +174,13 @@ public class MainActivity extends Activity {
         int n = 0;
         long total = 0;
         boolean adaSisa = false;
+        boolean adaLost = false;
         for (Cleaner.Item it : daftar) {
             if (it.dipilih) {
                 n++;
                 total += it.ukuranKb;
                 if (it.jenis == Cleaner.JENIS_SISA) adaSisa = true;
+                if (it.jenis == Cleaner.JENIS_LOST_DIR) adaLost = true;
             }
         }
 
@@ -185,6 +188,10 @@ public class MainActivity extends Activity {
                 + "Penghapusan tidak bisa dibatalkan.";
         if (adaSisa) {
             pesan += "\n\nAda sisa aplikasi yang dipilih. Pastikan Anda tidak membutuhkan datanya, misalnya save game.";
+        }
+        if (adaLost) {
+            pesan += "\n\nAda isi LOST.DIR yang dipilih. Folder ini berisi file hasil pemulihan sistem, "
+                    + "pastikan Anda tidak membutuhkannya.";
         }
 
         new AlertDialog.Builder(this)

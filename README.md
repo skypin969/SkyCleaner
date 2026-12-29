@@ -8,7 +8,8 @@ Pemindaian hanya membaca. Yang dipindai adalah seluruh root (`/`) dan penyimpana
 
 - **Cache aplikasi** (otomatis tercentang): folder cache dan code_cache di `/data/data`, `/data/user_de`, dan `Android/data`, termasuk cache WebView dan folder cache yang lebih dalam.
 - **Thumbnail** (otomatis tercentang): folder `.thumbnails` di penyimpanan. HP akan membuatnya lagi nanti.
-- **File sampah** (tidak tercentang): file `.tmp`, `.temp`, dan `.trashed-*` di penyimpanan, kecuali folder `Android`. Dikelompokkan per folder.
+- **File sampah** (tidak tercentang): file `.tmp`, `.temp`, `.trashed-*`, dan `.thumbdata*` di penyimpanan, kecuali folder `Android`. Dikelompokkan per folder.
+- **Folder LOST.DIR** (tidak tercentang): isi folder `LOST.DIR` di root penyimpanan. Folder ini berisi file hasil pemulihan sistem file, jadi periksa dulu. Yang dihapus hanya isinya, folder tetap ada.
 - **Log crash sistem** (tidak tercentang): isi `/data/tombstones`, `/data/anr`, dan `/data/system/dropbox`.
 - **Sisa aplikasi** (tidak tercentang): folder di `Android/data` dan `Android/obb` milik aplikasi yang sudah tidak terpasang. Bisa berisi data game atau save.
 - **Cache kosong** (otomatis tercentang): folder cache yang kosong di data aplikasi.
@@ -33,7 +34,7 @@ Aturan ini ada di `Cleaner.java`. Setiap path dicek ulang sebelum dihapus.
 ## Cara memakai
 
 - **Pindai**: mencari semua yang bisa dibersihkan di root dan penyimpanan internal.
-- **Pilih semua aman**: mencentang semua item yang bisa dihapus, kecuali sisa aplikasi dan folder kosong di penyimpanan.
+- **Pilih semua aman**: mencentang semua item yang bisa dihapus, kecuali sisa aplikasi, folder kosong di penyimpanan, dan LOST.DIR.
 - **Hapus yang dipilih**: menghapus item yang tercentang setelah Anda konfirmasi.
 
 ## Cara mendapatkan APK lewat GitHub

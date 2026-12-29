@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
  * - data aplikasi yang masih terpasang, kecuali folder cache-nya
  * - isi folder Android/ di penyimpanan, kecuali cache dan sisa aplikasi
  * - folder tingkat atas penyimpanan (Download, DCIM, Pictures, dan sebagainya), meskipun kosong
- * - file di folder pengguna (Download, DCIM, dan sebagainya), kecuali .tmp, .temp, dan .trashed-*
+ * - file di folder pengguna (Download, DCIM, dan sebagainya), kecuali .tmp, .temp, .trashed-*, dan .thumbdata*
+ * - isi folder LOST.DIR di penyimpanan dihapus, tapi foldernya tetap ada
  * - file .log, .tmp, dan .temp di /data, karena bisa bagian dari database atau data sistem
  * - aplikasi sistem inti (android, systemui, settings, phone, shell, providers)
  * Folder kosong dihapus dengan rmdir, yang hanya menghapus folder yang benar-benar kosong.
@@ -36,6 +37,7 @@ public class Cleaner {
     public static final int JENIS_SISA = 4;         // sisa aplikasi yang sudah di-uninstall, tidak dicentang
     public static final int JENIS_FOLDER_KOSONG = 5; // folder kosong di dalam folder pengguna, tidak dicentang
     public static final int JENIS_CACHE_KOSONG = 6;  // folder cache yang kosong di data aplikasi, dicentang otomatis
+    public static final int JENIS_LOST_DIR = 7;      // isi folder LOST.DIR di penyimpanan, tidak dicentang
 
     // Folder kosong memakan 4 KB menurut du. Ukuran sekecil ini tidak perlu ditampilkan.
     private static final long BATAS_KOSONG_KB = 4;
@@ -96,6 +98,7 @@ public class Cleaner {
                 case JENIS_LOG_SISTEM: return "Log crash sistem";
                 case JENIS_FOLDER_KOSONG: return "Folder kosong di penyimpanan (" + jumlahFile + ")";
                 case JENIS_CACHE_KOSONG: return "Cache kosong (" + jumlahFile + ")";
+                case JENIS_LOST_DIR: return "Folder LOST.DIR (hasil perbaikan sistem file)";
                 default: return "Sisa aplikasi (periksa dulu, bisa berisi data game)";
             }
         }
@@ -120,7 +123,7 @@ public class Cleaner {
     private static final String CARI_CACHE =
             "\\( -name cache -o -name Cache -o -name code_cache -o -name 'Code Cache' \\)";
     private static final String CARI_SAMPAH_PENYIMPANAN =
-            "\\( -name '*.tmp' -o -name '*.temp' -o -name '.trashed-*' \\)";
+            "\\( -name '*.tmp' -o -name '*.temp' -o -name '.trashed-*' -o -name '.thumbdata*' \\)";
 
     /** Memindai seluruh root dan penyimpanan internal. Dipanggil di luar thread utama. */
     public static List<Item> pindai() throws Exception {
@@ -147,6 +150,8 @@ public class Cleaner {
                 " -exec du -sk {} + 2>/dev/null;" +
                 "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type f " + CARI_SAMPAH_PENYIMPANAN +
                 " -exec du -sk {} + 2>/dev/null;" +
+                // Folder LOST.DIR di root penyimpanan, kalau ada.
+                "du -sk /storage/emulated/0/LOST.DIR 2>/dev/null;" +
                 "find /storage/emulated/0 -path /storage/emulated/0/Android -prune -o -type d -empty -print 2>/dev/null;" +
                 // Cache di Android/data, dan folder cache yang kosong di data aplikasi.
                 "find /storage/emulated/0/Android/data -type d " + CARI_CACHE +
@@ -219,6 +224,10 @@ public class Cleaner {
             } else if (apakahLogSistem(path)) {
                 if (kb > BATAS_KOSONG_KB) {
                     hasil.add(new Item(JENIS_LOG_SISTEM, path, "", kb, 0, false));
+                }
+            } else if (apakahLostDir(path)) {
+                if (kb > BATAS_KOSONG_KB) {
+                    hasil.add(new Item(JENIS_LOST_DIR, path, "", kb, 0, false));
                 }
             } else if (apakahSampahPenyimpanan(path)) {
                 tambahKeGrup(grupSampah, path, kb);
@@ -300,6 +309,12 @@ public class Cleaner {
                          .append(CARI_SAMPAH_PENYIMPANAN).append(" -exec rm -f {} \\; 2>/dev/null; ");
                 }
 
+            } else if (it.jenis == JENIS_LOST_DIR) {
+                // Hanya isinya yang dihapus. Folder LOST.DIR tetap ada, dan fsck membuatnya lagi bila perlu.
+                if (apakahLostDir(p)) {
+                    skrip.append(kosongkanIsi(p));
+                }
+
             } else if (it.jenis == JENIS_SISA) {
                 String paket = ambil(POLA_SISA, p, 1);
                 if (paket != null && !dilindungi(paket)) {
@@ -354,6 +369,11 @@ public class Cleaner {
                 || path.equals("/data/system/dropbox");
     }
 
+    /** Hanya folder LOST.DIR tepat di root penyimpanan. */
+    private static boolean apakahLostDir(String path) {
+        return path.equals(AWALAN_PENYIMPANAN + "LOST.DIR");
+    }
+
     private static boolean apakahFolderPenyimpanan(String path) {
         return path.startsWith(AWALAN_PENYIMPANAN) && !path.startsWith("/storage/emulated/0/Android");
     }
@@ -361,7 +381,8 @@ public class Cleaner {
     private static boolean apakahSampahPenyimpanan(String path) {
         if (!apakahFolderPenyimpanan(path)) return false;
         String nama = namaFile(path);
-        return nama.endsWith(".tmp") || nama.endsWith(".temp") || nama.startsWith(".trashed-");
+        return nama.endsWith(".tmp") || nama.endsWith(".temp") || nama.startsWith(".trashed-")
+                || nama.startsWith(".thumbdata");
     }
 
     private static String namaFile(String path) {
