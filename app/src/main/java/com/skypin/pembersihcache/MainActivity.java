@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         });
 
         TextView judul = new TextView(this);
-        judul.setText("Pembersih Cache (Root)");
+        judul.setText("Sky Cleaner");
         judul.setTextSize(22);
         akar.addView(judul);
 

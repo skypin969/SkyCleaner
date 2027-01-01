@@ -1,4 +1,4 @@
-# SkyCleaner
+# Sky Cleaner
 
 Aplikasi Android untuk membersihkan cache, file sementara, log crash, dan sisa aplikasi. Membutuhkan akses root.
 
@@ -42,7 +42,7 @@ Aturan ini ada di `Cleaner.java`. Setiap path dicek ulang sebelum dihapus.
 1. Buka tab **Actions** di repo ini.
 2. Pilih workflow **Build APK**, lalu tekan **Run workflow**. Workflow juga berjalan otomatis setiap ada perubahan di branch `main`.
 3. Tunggu sampai tanda centang hijau muncul.
-4. Buka hasil run tersebut, lalu unduh **pembersih-cache-apk** di bagian Artifacts.
+4. Buka hasil run tersebut, lalu unduh **sky-cleaner-apk** di bagian Artifacts.
 5. Buka file zip yang diunduh, lalu pasang `app-debug.apk` di HP. Izinkan pemasangan dari sumber ini jika diminta.
 6. Buka aplikasi. Saat diminta izin root, pilih **Izinkan**.
 

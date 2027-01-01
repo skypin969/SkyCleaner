@@ -7,11 +7,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.skypin.pembersihcache"
+        applicationId = "skypin.cleaner.id"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 969
+        versionName = "9.6.9"
     }
 
     buildTypes {
