@@ -2,6 +2,7 @@ package com.skypin.pembersihcache;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -31,11 +32,13 @@ public class MainActivity extends Activity {
     private static final int WARNA_TEKS = 0xFF202124;
     private static final int WARNA_TEKS_SEKUNDER = 0xFF5F6368;
     private static final int WARNA_TEKS_MUTED = 0xFF80868B;
-    private static final int WARNA_KARTU = 0xFFF1F3F4;
     private static final int WARNA_GARIS = 0xFFDADCE0;
     private static final int WARNA_GARIS_BARIS = 0xFFE8EAED;
-    private static final int WARNA_TEAL = 0xFF00897B;
-    private static final int WARNA_MERAH = 0xFFD32F2F;
+    private static final int WARNA_TEAL = 0xFF00897B;        // warna ikon aplikasi
+    private static final int WARNA_TEAL_TUA = 0xFF00695C;    // judul dan teks bernuansa teal
+    private static final int WARNA_TEAL_MUDA = 0xFFE0F2F1;   // latar kartu ringkasan
+    private static final int WARNA_TEAL_GARIS = 0xFF80CBC4;  // garis chip
+    private static final int WARNA_MERAH = 0xFFD32F2F;       // tombol hapus, aksi yang tidak bisa dibatalkan
     private static final String AWALAN_PENYIMPANAN = "/storage/emulated/0/";
     private static final String[] JUDUL_SEKSI = {
             "Cache dan thumbnail", "File sampah dan log", "Sisa aplikasi", "Folder LOST.DIR", "Folder kosong"};
@@ -54,7 +57,6 @@ public class MainActivity extends Activity {
     private TextView chipKosong;
     private TextView teksDipilih;
     private ImageButton tombolPindai;
-    private ImageButton tombolPengaturan;
     private TextView tombolPilihSemua;
     private Button tombolHapus;
 
@@ -76,19 +78,15 @@ public class MainActivity extends Activity {
             return insets;
         });
 
-        // Bar atas: judul, tombol pindai ulang, dan tombol pengaturan (belum ada isinya).
+        // Bar atas: judul dan tombol pindai ulang.
         LinearLayout barAtas = new LinearLayout(this);
         barAtas.setOrientation(LinearLayout.HORIZONTAL);
         barAtas.setGravity(Gravity.CENTER_VERTICAL);
-        barAtas.addView(teks("Sky Cleaner", 22, WARNA_TEKS, true),
+        barAtas.addView(teks("Sky Cleaner", 22, WARNA_TEAL_TUA, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         tombolPindai = ikon(R.drawable.ic_refresh, "Pindai ulang");
         tombolPindai.setOnClickListener(v -> pindai());
         barAtas.addView(tombolPindai);
-        tombolPengaturan = ikon(R.drawable.ic_pengaturan, "Pengaturan");
-        tombolPengaturan.setOnClickListener(v ->
-                Toast.makeText(this, "Pengaturan belum tersedia", Toast.LENGTH_SHORT).show());
-        barAtas.addView(tombolPengaturan);
         akar.addView(barAtas);
 
         // Bagian yang bisa digulir: kartu ringkasan, chip, daftar.
@@ -97,11 +95,11 @@ public class MainActivity extends Activity {
 
         LinearLayout kartu = new LinearLayout(this);
         kartu.setOrientation(LinearLayout.VERTICAL);
-        kartu.setBackground(latar(WARNA_KARTU, 0, 16));
+        kartu.setBackground(latar(WARNA_TEAL_MUDA, 0, 16));
         int dalamKartu = dp(18);
         kartu.setPadding(dalamKartu, dalamKartu, dalamKartu, dalamKartu);
-        kartu.addView(teks("Bisa dibebaskan", 14, WARNA_TEKS_SEKUNDER, false));
-        totalBesar = teks("\u2014", 34, WARNA_TEKS, true);
+        kartu.addView(teks("Bisa dibebaskan", 14, WARNA_TEAL_TUA, false));
+        totalBesar = teks("\u2014", 34, WARNA_TEAL_TUA, true);
         kartu.addView(totalBesar, lpAtas(dp(4)));
         totalKeterangan = teks("Belum dipindai", 14, WARNA_TEKS_SEKUNDER, false);
         kartu.addView(totalKeterangan, lpAtas(dp(2)));
@@ -230,6 +228,9 @@ public class MainActivity extends Activity {
         baris.setPadding(0, dp(10), 0, dp(10));
 
         CheckBox kotak = new CheckBox(this);
+        kotak.setButtonTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{WARNA_TEAL, WARNA_TEKS_SEKUNDER}));
         kotak.setChecked(it.dipilih);
         kotak.setOnCheckedChangeListener((tombol, dicentang) -> {
             it.dipilih = dicentang;
@@ -434,7 +435,7 @@ public class MainActivity extends Activity {
     }
 
     private TextView judulSeksi(String isi) {
-        TextView t = teks(isi, 15, WARNA_TEKS_SEKUNDER, false);
+        TextView t = teks(isi, 15, WARNA_TEAL_TUA, true);
         t.setPadding(0, dp(20), 0, dp(6));
         return t;
     }
@@ -455,12 +456,12 @@ public class MainActivity extends Activity {
     }
 
     private TextView chip() {
-        TextView c = teks("", 14, WARNA_TEKS_SEKUNDER, false);
+        TextView c = teks("", 14, WARNA_TEAL_TUA, false);
         c.setGravity(Gravity.CENTER);
         c.setSingleLine(true);
         c.setEllipsize(TextUtils.TruncateAt.END);
         c.setPadding(dp(12), dp(8), dp(12), dp(8));
-        c.setBackground(latar(WARNA_PUTIH, WARNA_GARIS, 20));
+        c.setBackground(latar(WARNA_PUTIH, WARNA_TEAL_GARIS, 20));
         return c;
     }
 
