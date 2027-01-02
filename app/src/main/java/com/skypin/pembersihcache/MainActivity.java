@@ -468,7 +468,10 @@ public class MainActivity extends Activity {
         ImageButton b = new ImageButton(this);
         b.setImageResource(gambar);
         b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        b.setBackgroundResource(android.R.drawable.selectableItemBackgroundBorderless);
+        // Efek sentuh standar Android. Ini atribut tema, jadi nilainya dicari lewat resolveAttribute.
+        TypedValue efek = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, efek, true);
+        b.setBackgroundResource(efek.resourceId);
         b.setContentDescription(deskripsi);
         int p = dp(8);
         b.setPadding(p, p, p, p);
